@@ -136,6 +136,13 @@ audio{width:100%;height:38px;display:block}
 .rate button[aria-pressed="true"]{
   background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700;
 }
+/* 量表錨點：第一批回收發現兩位受測者把「1」當成「沒有問題」（設計意圖是 5 最好），
+   四維裡有三維的方向因此不可用。純數字按鈕一定要標出兩端的意思。 */
+.scale{
+  display:flex;justify-content:space-between;gap:8px;
+  margin-top:5px;font-size:11px;line-height:1.4;color:var(--ink-faint);
+}
+.scale span:last-child{text-align:right}
 
 .marks{display:flex;gap:22px;margin-top:16px;flex-wrap:wrap}
 .marks label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft);cursor:pointer}
@@ -211,6 +218,8 @@ textarea{
     <li class="key"><b>同一組的 3 個版本聽起來很像，那是正常的</b> —— 它們是同一段音樂用不同參數算出來的。</li>
     <li>你要判斷的不是「哪個明顯比較好」，而是<b>「如果要連續聽兩小時，我比較願意聽哪一個」</b>。</li>
     <li>真的分不出來就憑直覺選。那也是有效答案，代表差異小到不重要。</li>
+    <li class="key">四個分數<b>一律 5 分最好、1 分最差</b> —— 每排按鈕下面都標了 1 和 5 各代表什麼，照那個打。</li>
+    <li class="alert">如果你<b>在今天之前就填了一部分</b>：這頁原本沒有標 1 和 5 的意思，請確認前面填的方向跟現在一致；不放心就按下面的「換人／清空重來」重填一次。</li>
     <li class="alert">如果聽到<b>有人在唱歌或說話的聲音殘影</b>，請務必勾起來。那是唯一聽到就一定要標記的。</li>
     <li>為了放進網頁，每首取中段 40 秒（所有版本取法完全相同）。若想聽完整 60 秒版本，可以跟對方要原始檔。</li>
     <li id="persist">進度會自動保留，中途關掉可以再打開繼續。</li>
@@ -245,7 +254,16 @@ textarea{
 <script>
 const DATA = [{"id": "larkfell", "label": "第一批 · 中世紀奇幻", "styleQ": "像不像「中世紀奇幻」的感覺", "groups": [{"group": "比較組 1", "codes": ["樣本-87F886", "樣本-E3DC1C", "樣本-EDAE42"]}, {"group": "比較組 2", "codes": ["樣本-775942", "樣本-D4339E", "樣本-E32B35"]}, {"group": "比較組 3", "codes": ["樣本-A61AF8", "樣本-B1226A", "樣本-B90D0D"]}, {"group": "比較組 4", "codes": ["樣本-40F34B", "樣本-785F51", "樣本-A7B5CA"]}, {"group": "比較組 5", "codes": ["樣本-9939B3", "樣本-9BF9C3", "樣本-F2DC84"]}, {"group": "比較組 6", "codes": ["樣本-7687E2", "樣本-A267A1", "樣本-EA8241"]}]}];
 const AUDIO = {"樣本-87F886": "audio/87F886.m4a", "樣本-E3DC1C": "audio/E3DC1C.m4a", "樣本-EDAE42": "audio/EDAE42.m4a", "樣本-775942": "audio/775942.m4a", "樣本-D4339E": "audio/D4339E.m4a", "樣本-E32B35": "audio/E32B35.m4a", "樣本-A61AF8": "audio/A61AF8.m4a", "樣本-B1226A": "audio/B1226A.m4a", "樣本-B90D0D": "audio/B90D0D.m4a", "樣本-40F34B": "audio/40F34B.m4a", "樣本-785F51": "audio/785F51.m4a", "樣本-A7B5CA": "audio/A7B5CA.m4a", "樣本-9939B3": "audio/9939B3.m4a", "樣本-9BF9C3": "audio/9BF9C3.m4a", "樣本-F2DC84": "audio/F2DC84.m4a", "樣本-7687E2": "audio/7687E2.m4a", "樣本-A267A1": "audio/A267A1.m4a", "樣本-EA8241": "audio/EA8241.m4a"};
-const DIMS = [["style","像不像「中世紀奇幻」的感覺"],["timbre","音色自不自然"],["fatigue","聽兩小時會不會煩"],["artifacts","有沒有爆音雜訊"]];
+// [key, 題目, 1 分的意思, 5 分的意思]
+// 🔴 題目一律寫成「正向敘述」（分數越高越好），並在按鈕下標出兩端 ——
+//    v3 的題目是中性疑問句（「有沒有爆音雜訊」）且沒有任何錨點，
+//    實際回收到的兩份結果裡 29/36 首的這一題被打 1 分，方向無法確定，整維報廢。
+const DIMS = [
+  ["style", "風格命中", "完全不像", "非常像"],
+  ["timbre", "音色自然（不金屬、不糊）", "很不自然", "很自然"],
+  ["fatigue", "長聽不疲勞（連聽兩小時）", "很快就煩", "一直聽都行"],
+  ["artifacts", "沒有爆音雜訊、忽大忽小", "雜訊很多", "完全乾淨"],
+];
 const KEY = "blind-review-v2";
 const LETTER = ["A","B","C","D","E"];
 
@@ -295,32 +313,58 @@ function render(){
         return `<div class="trk">
           <div class="trk-head"><span class="badge">${LETTER[i]}</span><span class="code">${esc(c)}</span></div>
           <audio controls preload="none" src="${AUDIO[c]}"></audio>
-          <div class="dims">${DIMS.map(([k,lab]) => `
-            <div class="dim"><span>${esc(lab)}</span>
-              <div class="rate" role="group" aria-label="${esc(lab)}">${[1,2,3,4,5].map(v =>
-                `<button type="button" aria-pressed="${(st.scores||{})[k]===v}" onclick="sc('${c}','${k}',${v})">${v}</button>`
+          <div class="dims">${DIMS.map(([k,lab,lo,hi]) => {
+            // 風格題的問法逐批不同（第一批中世紀奇幻／第二批深夜書房），用該批的 styleQ
+            const q = (k === "style" && b.styleQ) ? b.styleQ : lab;
+            return `
+            <div class="dim"><span>${esc(q)}</span>
+              <div class="rate" role="group" aria-label="${esc(q)}" data-code="${esc(c)}" data-dim="${k}">${[1,2,3,4,5].map(v =>
+                `<button type="button" data-val="${v}" aria-pressed="${(st.scores||{})[k]===v}" onclick="sc('${c}','${k}',${v})">${v}</button>`
               ).join("")}</div>
-            </div>`).join("")}
+              <div class="scale"><span>1 = ${esc(lo)}</span><span>5 = ${esc(hi)}</span></div>
+            </div>`;
+          }).join("")}
           </div>
           <div class="marks">
-            <label class="${st.voice?"flagged":""}"><input type="checkbox" ${st.voice?"checked":""} onchange="fl('${c}','voice',this.checked)"> 聽到人聲／說話殘影</label>
+            <label class="${st.voice?"flagged":""}" data-code="${esc(c)}"><input type="checkbox" ${st.voice?"checked":""} onchange="fl('${c}','voice',this.checked)"> 聽到人聲／說話殘影</label>
             <label><input type="checkbox" ${st.pass?"checked":""} onchange="fl('${c}','pass',this.checked)"> 這首可以用</label>
           </div>
         </div>`;
       }).join("")}
       <div class="verdict">
         <p>這一組你比較喜歡哪個版本？</p>
-        <div class="picks">${g.codes.map((c,i) =>
-          `<button type="button" aria-pressed="${state["pick:"+b.id+":"+g.group]===c}" onclick="pk('${b.id}','${esc(g.group)}','${c}')">版本 ${LETTER[i]}</button>`
+        <div class="picks" data-batch="${esc(b.id)}" data-group="${esc(g.group)}">${g.codes.map((c,i) =>
+          `<button type="button" data-code="${esc(c)}" aria-pressed="${state["pick:"+b.id+":"+g.group]===c}" onclick="pk('${b.id}','${esc(g.group)}','${c}')">版本 ${LETTER[i]}</button>`
         ).join("")}</div>
       </div>
     </section>`).join("")).join("");
   refresh();
 }
 
-window.sc = (c,k,v) => { S(c).scores[k]=v; save(); render(); };
-window.fl = (c,k,v) => { S(c)[k]=v; save(); render(); };
-window.pk = (b,g,c) => { state["pick:"+b+":"+g]=c; save(); render(); };
+// 🔴 這三個絕對不能呼叫 render() —— 重建整個 #body 會把捲動位置彈回頁首，
+//    而且會銷毀正在播放的 <audio>（聽到一半按分數，音樂就停了）。
+//    姓名欄早就避開了這個坑，評分按鈕當初漏掉。一律就地改 aria-pressed，只讓 refresh() 動進度條。
+const press = (scope, match) => {
+  if (scope) scope.querySelectorAll("button").forEach(btn => btn.setAttribute("aria-pressed", String(match(btn))));
+};
+window.sc = (c,k,v) => {
+  S(c).scores[k]=v; save();
+  press(document.querySelector(`.rate[data-code="${c}"][data-dim="${k}"]`), btn => Number(btn.dataset.val) === v);
+  refresh();
+};
+window.fl = (c,k,v) => {
+  S(c)[k]=v; save();
+  if (k === "voice") {
+    const lab = document.querySelector(`.marks label[data-code="${c}"]`);
+    if (lab) lab.classList.toggle("flagged", !!v);
+  }
+  refresh();
+};
+window.pk = (b,g,c) => {
+  state["pick:"+b+":"+g]=c; save();
+  press(document.querySelector(`.picks[data-batch="${b}"][data-group="${g}"]`), btn => btn.dataset.code === c);
+  refresh();
+};
 
 // 姓名欄：用 input 事件即時存，但不要呼叫 render()（會重繪整個 body 讓輸入框失焦）
 const whoEl = document.getElementById("who");

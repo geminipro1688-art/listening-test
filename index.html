@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>盲聽評分</title>
+<style>
+/* 中性色票：刻意不帶任何曲風暗示。任何暖金／羊皮紙色都會在
+   「風格像不像」這一題上先餵答案，所以整頁走冷中性灰藍。 */
+:root{
+  --ground:#f7f8f9; --panel:#ffffff; --sunken:#eef0f2;
+  --line:#dfe3e7; --line-firm:#c6ccd3;
+  --ink:#1a1e23; --ink-soft:#5c666f; --ink-faint:#8b949d;
+  --accent:#3d6f8e; --accent-soft:#e8eff4;
+  --good:#3f7d5c; --flag:#a8702c;
+  /* 填色按鈕上的文字色也要是 token —— 深色主題的 accent／good 是亮色，
+     繼續用白字只有 2.3~2.5 的對比，必須翻成深色字。 */
+  --on-accent:#ffffff; --on-good:#ffffff;
+  --shadow:0 1px 2px rgba(20,28,36,.06),0 4px 14px rgba(20,28,36,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --ground:#101317; --panel:#171b20; --sunken:#0c0f12;
+    --line:#262c33; --line-firm:#39424b;
+    --ink:#e7ebee; --ink-soft:#9aa4ad; --ink-faint:#6b757e;
+    --accent:#79aac9; --accent-soft:#1c2932;
+    --good:#6cb98d; --flag:#d0a05f;
+    --on-accent:#0d1519; --on-good:#0d1519;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.28);
+  }
+}
+:root[data-theme="light"]{
+  --ground:#f7f8f9; --panel:#ffffff; --sunken:#eef0f2;
+  --line:#dfe3e7; --line-firm:#c6ccd3;
+  --ink:#1a1e23; --ink-soft:#5c666f; --ink-faint:#8b949d;
+  --accent:#3d6f8e; --accent-soft:#e8eff4;
+  --good:#3f7d5c; --flag:#a8702c;
+  --on-accent:#ffffff; --on-good:#ffffff;
+  --shadow:0 1px 2px rgba(20,28,36,.06),0 4px 14px rgba(20,28,36,.05);
+}
+:root[data-theme="dark"]{
+  --ground:#101317; --panel:#171b20; --sunken:#0c0f12;
+  --line:#262c33; --line-firm:#39424b;
+  --ink:#e7ebee; --ink-soft:#9aa4ad; --ink-faint:#6b757e;
+  --accent:#79aac9; --accent-soft:#1c2932;
+  --good:#6cb98d; --flag:#d0a05f;
+  --on-accent:#0d1519; --on-good:#0d1519;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--ground);color:var(--ink);
+  font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+main{max-width:780px;margin:0 auto;padding:32px 20px 130px}
+
+header{margin-bottom:28px}
+.eyebrow{
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--ink-faint);margin-bottom:9px;font-weight:600;
+}
+h1{font-size:27px;line-height:1.25;margin:0 0 8px;font-weight:680;text-wrap:balance;letter-spacing:-.01em}
+.lede{color:var(--ink-soft);margin:0;max-width:60ch}
+
+.brief{
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:20px 22px;margin:24px 0 28px;box-shadow:var(--shadow);
+}
+.brief h2{font-size:14px;margin:0 0 12px;font-weight:660;letter-spacing:.01em}
+.brief ul{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:11px}
+.brief li{position:relative;padding-left:26px;color:var(--ink-soft);font-size:15px}
+.brief li::before{
+  content:"";position:absolute;left:9px;top:11px;width:5px;height:5px;
+  border-radius:50%;background:var(--line-firm);
+}
+.brief li.key{color:var(--ink)}
+.brief li.key::before{background:var(--accent)}
+.brief li.alert{color:var(--ink)}
+.brief li.alert::before{background:var(--flag)}
+.brief b{font-weight:660}
+
+.grp{
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  margin-bottom:20px;box-shadow:var(--shadow);overflow:hidden;
+}
+.grp > header{
+  display:flex;align-items:baseline;gap:12px;margin:0;
+  padding:16px 22px;border-bottom:1px solid var(--line);background:var(--sunken);
+}
+.grp h3{font-size:16px;margin:0;font-weight:660}
+.grp .note{font-size:13px;color:var(--ink-soft);margin:0}
+
+.trk{padding:20px 22px;border-bottom:1px solid var(--line)}
+.trk:last-of-type{border-bottom:0}
+.trk-head{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.badge{
+  width:27px;height:27px;flex:none;border-radius:7px;
+  display:grid;place-items:center;font-weight:700;font-size:14px;
+  background:var(--accent-soft);color:var(--accent);
+}
+.code{font-size:12px;color:var(--ink-faint);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+audio{width:100%;height:38px;display:block}
+
+.dims{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;margin-top:16px}
+.dim > span{display:block;font-size:13px;color:var(--ink-soft);margin-bottom:7px}
+.rate{display:flex;gap:5px}
+.rate button{
+  flex:1;min-width:0;padding:9px 0;font:inherit;font-size:14px;
+  border:1px solid var(--line-firm);border-radius:7px;
+  background:var(--panel);color:var(--ink-soft);cursor:pointer;
+  transition:background .12s,color .12s,border-color .12s;
+}
+.rate button:hover{border-color:var(--accent);color:var(--accent)}
+.rate button[aria-pressed="true"]{
+  background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700;
+}
+
+.marks{display:flex;gap:22px;margin-top:16px;flex-wrap:wrap}
+.marks label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft);cursor:pointer}
+.marks input{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+.marks label.flagged{color:var(--flag);font-weight:600}
+
+.verdict{padding:18px 22px;background:var(--sunken);border-top:1px solid var(--line)}
+.verdict p{margin:0 0 11px;font-size:14px;font-weight:640}
+.picks{display:flex;gap:9px}
+.picks button{
+  flex:1;padding:11px 0;font:inherit;font-size:14px;
+  border:1px solid var(--line-firm);border-radius:8px;
+  background:var(--panel);color:var(--ink-soft);cursor:pointer;
+  transition:background .12s,color .12s,border-color .12s;
+}
+.picks button:hover{border-color:var(--accent);color:var(--accent)}
+.picks button[aria-pressed="true"]{
+  background:var(--good);border-color:var(--good);color:var(--on-good);font-weight:700;
+}
+
+.dock{
+  position:fixed;left:0;right:0;bottom:0;z-index:10;
+  background:var(--panel);border-top:1px solid var(--line);
+  padding:13px 20px;box-shadow:0 -2px 16px rgba(0,0,0,.07);
+}
+.dock-in{max-width:780px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.meter{flex:1;min-width:160px}
+.meter .track{height:5px;background:var(--sunken);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.meter .track i{display:block;height:100%;background:var(--accent);width:0;transition:width .35s ease}
+.meter .track.full i{background:var(--good)}
+.meter span{display:block;font-size:12.5px;color:var(--ink-soft);margin-top:6px}
+.dock button{
+  padding:11px 20px;font:inherit;font-size:15px;font-weight:660;
+  border:0;border-radius:9px;background:var(--good);color:var(--on-good);cursor:pointer;
+}
+.dock button:disabled{background:var(--sunken);color:var(--ink-faint);cursor:not-allowed;border:1px solid var(--line)}
+
+dialog{
+  border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);
+  max-width:600px;width:92%;padding:24px;box-shadow:0 12px 48px rgba(0,0,0,.25);
+}
+dialog::backdrop{background:rgba(10,14,18,.55)}
+dialog h2{margin:0 0 7px;font-size:19px}
+dialog p{margin:0 0 14px;color:var(--ink-soft);font-size:14.5px}
+textarea{
+  width:100%;height:120px;padding:12px;border:1px solid var(--line-firm);border-radius:9px;
+  background:var(--sunken);color:var(--ink);resize:vertical;
+  font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.dlg-act{display:flex;gap:9px;margin-top:14px}
+.dlg-act button{padding:10px 17px;font:inherit;font-weight:640;border-radius:8px;cursor:pointer;border:1px solid var(--line-firm)}
+#cp{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#cl{background:var(--panel);color:var(--ink-soft)}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:600px){
+  main{padding:24px 14px 130px}
+  .dims{grid-template-columns:1fr}
+  .trk,.grp > header,.verdict{padding-left:16px;padding-right:16px}
+}
+</style></head><body><main>
+
+<header>
+  <div class="eyebrow">盲聽評分</div>
+  <h1>幫忙聽 18 首背景音樂</h1>
+  <p class="lede">分成 6 組，每組 3 個版本。請在每組裡選出你比較喜歡的那一個。每首 40 秒，大約 15~20 分鐘，建議戴耳機。</p>
+</header>
+
+<section class="brief">
+  <h2>開始之前</h2>
+  <ul>
+    <li class="key"><b>同一組的 3 個版本聽起來很像，那是正常的</b> —— 它們是同一段音樂用不同參數算出來的。</li>
+    <li>你要判斷的不是「哪個明顯比較好」，而是<b>「如果要連續聽兩小時，我比較願意聽哪一個」</b>。</li>
+    <li>真的分不出來就憑直覺選。那也是有效答案，代表差異小到不重要。</li>
+    <li class="alert">如果聽到<b>有人在唱歌或說話的聲音殘影</b>，請務必勾起來。那是唯一聽到就一定要標記的。</li>
+    <li>為了放進網頁，每首取中段 40 秒（所有版本取法完全相同）。若想聽完整 60 秒版本，可以跟對方要原始檔。</li>
+    <li id="persist">進度會自動保留，中途關掉可以再打開繼續。</li>
+  </ul>
+</section>
+
+<div id="body"></div>
+</main>
+
+<div class="dock"><div class="dock-in">
+  <div class="meter">
+    <div class="track" id="track"><i id="bar"></i></div>
+    <span id="stat">尚未開始</span>
+  </div>
+  <button id="fin" disabled>完成，產生結果</button>
+</div></div>
+
+<dialog id="dlg">
+  <h2>完成了，謝謝</h2>
+  <p>請把下面整段文字複製起來，傳回給對方就完成了。</p>
+  <textarea id="out" readonly></textarea>
+  <div class="dlg-act"><button id="cp">複製</button><button id="cl">關閉</button></div>
+</dialog>
+
+<script>
+const DATA = [{"id": "larkfell", "label": "第一批 · 中世紀奇幻", "styleQ": "像不像「中世紀奇幻」的感覺", "groups": [{"group": "比較組 1", "codes": ["樣本-87F886", "樣本-E3DC1C", "樣本-EDAE42"]}, {"group": "比較組 2", "codes": ["樣本-775942", "樣本-D4339E", "樣本-E32B35"]}, {"group": "比較組 3", "codes": ["樣本-A61AF8", "樣本-B1226A", "樣本-B90D0D"]}, {"group": "比較組 4", "codes": ["樣本-40F34B", "樣本-785F51", "樣本-A7B5CA"]}, {"group": "比較組 5", "codes": ["樣本-9939B3", "樣本-9BF9C3", "樣本-F2DC84"]}, {"group": "比較組 6", "codes": ["樣本-7687E2", "樣本-A267A1", "樣本-EA8241"]}]}];
+const AUDIO = {"樣本-87F886": "audio/87F886.m4a", "樣本-E3DC1C": "audio/E3DC1C.m4a", "樣本-EDAE42": "audio/EDAE42.m4a", "樣本-775942": "audio/775942.m4a", "樣本-D4339E": "audio/D4339E.m4a", "樣本-E32B35": "audio/E32B35.m4a", "樣本-A61AF8": "audio/A61AF8.m4a", "樣本-B1226A": "audio/B1226A.m4a", "樣本-B90D0D": "audio/B90D0D.m4a", "樣本-40F34B": "audio/40F34B.m4a", "樣本-785F51": "audio/785F51.m4a", "樣本-A7B5CA": "audio/A7B5CA.m4a", "樣本-9939B3": "audio/9939B3.m4a", "樣本-9BF9C3": "audio/9BF9C3.m4a", "樣本-F2DC84": "audio/F2DC84.m4a", "樣本-7687E2": "audio/7687E2.m4a", "樣本-A267A1": "audio/A267A1.m4a", "樣本-EA8241": "audio/EA8241.m4a"};
+const DIMS = [["style","像不像「中世紀奇幻」的感覺"],["timbre","音色自不自然"],["fatigue","聽兩小時會不會煩"],["artifacts","有沒有爆音雜訊"]];
+const KEY = "blind-review-v2";
+const LETTER = ["A","B","C","D","E"];
+
+// 有些瀏覽器（例如 Safari 直接開本機檔案）會完全禁用 localStorage。
+// 實際偵測，不可用就據實告知，不要給假承諾。
+let canStore = true;
+try { localStorage.setItem("__t","1"); localStorage.removeItem("__t"); } catch (e) { canStore = false; }
+let state = {};
+if (canStore) { try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state = {}; } }
+
+const save = () => { if (canStore) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} } };
+const S = c => (state[c] = state[c] || {scores:{}, voice:false, pass:false});
+const esc = s => String(s).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));
+
+function totals(){
+  let need=0, got=0, picks=0, picked=0;
+  DATA.forEach(b => b.groups.forEach(g => {
+    picks++; if (state["pick:"+b.id+":"+g.group]) picked++;
+    g.codes.forEach(c => { need+=DIMS.length; const s=(state[c]||{}).scores||{}; got+=DIMS.filter(d=>s[d[0]]).length; });
+  }));
+  return {need, got, picks, picked, ok: got===need && picked===picks};
+}
+
+function refresh(){
+  const t = totals();
+  const pct = Math.round(((t.got + t.picked*DIMS.length) / (t.need + t.picks*DIMS.length))*100);
+  document.getElementById("bar").style.width = pct+"%";
+  document.getElementById("track").classList.toggle("full", t.ok);
+  document.getElementById("stat").textContent = t.ok
+    ? "全部完成，可以產生結果了"
+    : `評分 ${t.got}/${t.need}　·　每組選擇 ${t.picked}/${t.picks}`;
+  document.getElementById("fin").disabled = !t.ok;
+}
+
+function render(){
+  document.getElementById("body").innerHTML = DATA.map(b => b.groups.map(g => `
+    <section class="grp">
+      <header><h3>${esc(g.group)}</h3><p class="note">3 個版本，來回聽再決定</p></header>
+      ${g.codes.map((c,i) => {
+        const st = state[c] || {scores:{}, voice:false, pass:false};
+        return `<div class="trk">
+          <div class="trk-head"><span class="badge">${LETTER[i]}</span><span class="code">${esc(c)}</span></div>
+          <audio controls preload="none" src="${AUDIO[c]}"></audio>
+          <div class="dims">${DIMS.map(([k,lab]) => `
+            <div class="dim"><span>${esc(lab)}</span>
+              <div class="rate" role="group" aria-label="${esc(lab)}">${[1,2,3,4,5].map(v =>
+                `<button type="button" aria-pressed="${(st.scores||{})[k]===v}" onclick="sc('${c}','${k}',${v})">${v}</button>`
+              ).join("")}</div>
+            </div>`).join("")}
+          </div>
+          <div class="marks">
+            <label class="${st.voice?"flagged":""}"><input type="checkbox" ${st.voice?"checked":""} onchange="fl('${c}','voice',this.checked)"> 聽到人聲／說話殘影</label>
+            <label><input type="checkbox" ${st.pass?"checked":""} onchange="fl('${c}','pass',this.checked)"> 這首可以用</label>
+          </div>
+        </div>`;
+      }).join("")}
+      <div class="verdict">
+        <p>這一組你比較喜歡哪個版本？</p>
+        <div class="picks">${g.codes.map((c,i) =>
+          `<button type="button" aria-pressed="${state["pick:"+b.id+":"+g.group]===c}" onclick="pk('${b.id}','${esc(g.group)}','${c}')">版本 ${LETTER[i]}</button>`
+        ).join("")}</div>
+      </div>
+    </section>`).join("")).join("");
+  refresh();
+}
+
+window.sc = (c,k,v) => { S(c).scores[k]=v; save(); render(); };
+window.fl = (c,k,v) => { S(c)[k]=v; save(); render(); };
+window.pk = (b,g,c) => { state["pick:"+b+":"+g]=c; save(); render(); };
+
+document.getElementById("fin").onclick = () => {
+  const out = {v:2, at:new Date().toISOString(), batches:{}};
+  DATA.forEach(b => {
+    out.batches[b.id] = {picks:{}, samples:{}};
+    b.groups.forEach(g => {
+      out.batches[b.id].picks[g.group] = state["pick:"+b.id+":"+g.group] || null;
+      g.codes.forEach(c => {
+        const s = state[c] || {scores:{}};
+        out.batches[b.id].samples[c] = {...s.scores, voice:!!s.voice, passed:!!s.pass};
+      });
+    });
+  });
+  document.getElementById("out").value = "BLIND-RESULT " + btoa(unescape(encodeURIComponent(JSON.stringify(out))));
+  document.getElementById("dlg").showModal();
+};
+document.getElementById("cp").onclick = async () => {
+  const ta = document.getElementById("out");
+  ta.select();
+  try { await navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand("copy"); }
+  document.getElementById("cp").textContent = "已複製";
+};
+document.getElementById("cl").onclick = () => document.getElementById("dlg").close();
+
+if (!canStore) {
+  const li = document.getElementById("persist");
+  li.className = "alert";
+  li.innerHTML = "<b>這個瀏覽器不會自動保留進度</b> —— 請盡量一次做完，中途不要關掉分頁。";
+}
+render();
+</script></body></html>

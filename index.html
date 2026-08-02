@@ -79,6 +79,28 @@ h1{font-size:27px;line-height:1.25;margin:0 0 8px;font-weight:680;text-wrap:bala
 .brief li.alert::before{background:var(--flag)}
 .brief b{font-weight:660}
 
+/* 姓名欄：多人各自在自己的手機上做，結果傳回來要分得出是誰填的。
+   刻意放在最上面、且列入完成條件，否則一定有人忘了填。 */
+.who{
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:18px 22px;margin:0 0 28px;box-shadow:var(--shadow);
+}
+.who label{display:block;font-size:14px;font-weight:660;margin-bottom:4px}
+.who .hint{font-size:13px;color:var(--ink-soft);margin:0 0 12px}
+.who input{
+  width:100%;padding:11px 13px;font:inherit;font-size:16px; /* 16px 以下 iOS 會自動放大整頁 */
+  border:1px solid var(--line-firm);border-radius:9px;
+  background:var(--sunken);color:var(--ink);
+}
+.who input::placeholder{color:var(--ink-faint)}
+.who-foot{display:flex;justify-content:flex-end;margin-top:10px}
+.who-foot button{
+  padding:6px 12px;font:inherit;font-size:13px;
+  background:none;border:1px solid var(--line);border-radius:7px;
+  color:var(--ink-faint);cursor:pointer;
+}
+.who-foot button:hover{border-color:var(--flag);color:var(--flag)}
+
 .grp{
   background:var(--panel);border:1px solid var(--line);border-radius:14px;
   margin-bottom:20px;box-shadow:var(--shadow);overflow:hidden;
@@ -195,6 +217,13 @@ textarea{
   </ul>
 </section>
 
+<section class="who">
+  <label for="who">你的名字或代號</label>
+  <p class="hint">有好幾個人在幫忙聽，填一下才分得出這份是誰的。綽號、英文名都可以。</p>
+  <input id="who" type="text" placeholder="例如：阿明" maxlength="20" autocomplete="off" spellcheck="false">
+  <div class="who-foot"><button type="button" id="reset">換人／清空重來</button></div>
+</section>
+
 <div id="body"></div>
 </main>
 
@@ -208,7 +237,7 @@ textarea{
 
 <dialog id="dlg">
   <h2>完成了，謝謝</h2>
-  <p>請把下面整段文字複製起來，傳回給對方就完成了。</p>
+  <p>請把下面<b>整段兩行</b>複製起來傳回給對方。第一行是你的名字，第二行是分數。</p>
   <textarea id="out" readonly></textarea>
   <div class="dlg-act"><button id="cp">複製</button><button id="cl">關閉</button></div>
 </dialog>
@@ -231,13 +260,16 @@ const save = () => { if (canStore) { try { localStorage.setItem(KEY, JSON.string
 const S = c => (state[c] = state[c] || {scores:{}, voice:false, pass:false});
 const esc = s => String(s).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));
 
+const whoName = () => String(state.__who || "").trim();
+
 function totals(){
   let need=0, got=0, picks=0, picked=0;
   DATA.forEach(b => b.groups.forEach(g => {
     picks++; if (state["pick:"+b.id+":"+g.group]) picked++;
     g.codes.forEach(c => { need+=DIMS.length; const s=(state[c]||{}).scores||{}; got+=DIMS.filter(d=>s[d[0]]).length; });
   }));
-  return {need, got, picks, picked, ok: got===need && picked===picks};
+  const named = !!whoName();
+  return {need, got, picks, picked, named, ok: got===need && picked===picks && named};
 }
 
 function refresh(){
@@ -245,9 +277,12 @@ function refresh(){
   const pct = Math.round(((t.got + t.picked*DIMS.length) / (t.need + t.picks*DIMS.length))*100);
   document.getElementById("bar").style.width = pct+"%";
   document.getElementById("track").classList.toggle("full", t.ok);
+  // 評分做完但沒填名字時，要明講卡在哪，不然按鈕一直灰著沒人知道為什麼
   document.getElementById("stat").textContent = t.ok
     ? "全部完成，可以產生結果了"
-    : `評分 ${t.got}/${t.need}　·　每組選擇 ${t.picked}/${t.picks}`;
+    : (t.got===t.need && t.picked===t.picks && !t.named)
+      ? "都聽完了，上面補一下你的名字就能送出"
+      : `評分 ${t.got}/${t.need}　·　每組選擇 ${t.picked}/${t.picks}`;
   document.getElementById("fin").disabled = !t.ok;
 }
 
@@ -287,8 +322,20 @@ window.sc = (c,k,v) => { S(c).scores[k]=v; save(); render(); };
 window.fl = (c,k,v) => { S(c)[k]=v; save(); render(); };
 window.pk = (b,g,c) => { state["pick:"+b+":"+g]=c; save(); render(); };
 
+// 姓名欄：用 input 事件即時存，但不要呼叫 render()（會重繪整個 body 讓輸入框失焦）
+const whoEl = document.getElementById("who");
+whoEl.value = whoName();
+whoEl.addEventListener("input", () => { state.__who = whoEl.value; save(); refresh(); });
+
+document.getElementById("reset").onclick = () => {
+  if (!confirm("確定要清空？這台裝置上目前填的分數和名字都會消失，換下一個人從頭開始。")) return;
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  state = {}; whoEl.value = ""; render();
+  scrollTo({top:0});
+};
+
 document.getElementById("fin").onclick = () => {
-  const out = {v:2, at:new Date().toISOString(), batches:{}};
+  const out = {v:3, who:whoName(), at:new Date().toISOString(), batches:{}};
   DATA.forEach(b => {
     out.batches[b.id] = {picks:{}, samples:{}};
     b.groups.forEach(g => {
@@ -299,7 +346,11 @@ document.getElementById("fin").onclick = () => {
       });
     });
   });
-  document.getElementById("out").value = "BLIND-RESULT " + btoa(unescape(encodeURIComponent(JSON.stringify(out))));
+  // 第一行是給人看的（對方一眼知道是誰傳的），第二行才是資料。名字在兩邊都有。
+  const stamp = new Date().toLocaleDateString("zh-TW", {year:"numeric", month:"2-digit", day:"2-digit"});
+  document.getElementById("out").value =
+    `盲聽結果 · ${whoName()} · ${stamp}\n`
+    + "BLIND-RESULT " + btoa(unescape(encodeURIComponent(JSON.stringify(out))));
   document.getElementById("dlg").showModal();
 };
 document.getElementById("cp").onclick = async () => {
